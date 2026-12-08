@@ -42,7 +42,9 @@ cd backend
 
 
 ## Documentation
-- [Architecture](file:///c:/Users/Admin/Desktop/AI-App-Schema-Loader/docs/architecture.md)
-- [API Documentation](file:///c:/Users/Admin/Desktop/AI-App-Schema-Loader/docs/api-documentation.md)
-- [Testing Checklist](file:///c:/Users/Admin/Desktop/AI-App-Schema-Loader/docs/testing-checklist.md)
-- [Postman Collection](file:///c:/Users/Admin/Desktop/AI-App-Schema-Loader/postman/schema-loader-api.postman_collection.json)
+- [How to Run](HOW_TO_RUN.md)
+- [Architecture](docs/architecture.md)
+- [API Documentation](docs/api-documentation.md)
+- [Codebase Guide](docs/codebase-guide.md)
+- [Testing Checklist](docs/testing-checklist.md)
+- [Postman Collection](postman/schema-loader-api.postman_collection.json)
