@@ -7,9 +7,11 @@ import CacheInspector from '../components/CacheInspector.jsx';
 import { useBlueprint } from '../hooks/useBlueprint.js';
 import { usePages } from '../hooks/usePages.js';
 import { useCacheStats } from '../hooks/useCacheStats.js';
+import { useTheme } from '../hooks/useTheme.js';
 import { updatePage } from '../services/pageService.js';
 
 export default function Dashboard() {
+  const { isDark, toggleTheme } = useTheme();
   const { blueprint, generating, error, clearError, generate } = useBlueprint();
   const {
     pages,
@@ -81,16 +83,18 @@ export default function Dashboard() {
         loading={generating}
         error={error}
         onClearError={clearError}
+        isDark={isDark}
+        onToggleTheme={toggleTheme}
       />
 
       {blueprint && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
           <div>
-            <span className="text-sm font-semibold text-slate-900">{blueprint.appName}</span>
-            <span className="mx-2 text-slate-300">|</span>
-            <span className="text-sm text-slate-600">{blueprint.description}</span>
+            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">{blueprint.appName}</span>
+            <span className="mx-2 text-slate-300 dark:text-slate-700">|</span>
+            <span className="text-sm text-slate-600 dark:text-slate-300">{blueprint.description}</span>
           </div>
-          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
+          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
             {pages.length} pages loaded
           </span>
         </div>

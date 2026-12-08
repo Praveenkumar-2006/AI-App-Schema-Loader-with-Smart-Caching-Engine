@@ -4,10 +4,26 @@ export default function CacheStatsCards({ stats }) {
   }
 
   const cards = [
-    { label: 'Hits', value: stats.hits, tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-    { label: 'Misses', value: stats.misses, tone: 'text-amber-700 bg-amber-50 border-amber-200' },
-    { label: 'Hit Ratio', value: `${stats.hitRatio}%`, tone: 'text-indigo-700 bg-indigo-50 border-indigo-200' },
-    { label: 'Evictions', value: stats.evictions, tone: 'text-rose-700 bg-rose-50 border-rose-200' },
+    {
+      label: 'Hits',
+      value: stats.hits,
+      tone: 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/60 dark:border-emerald-800',
+    },
+    {
+      label: 'Misses',
+      value: stats.misses,
+      tone: 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/60 dark:border-amber-800',
+    },
+    {
+      label: 'Hit Ratio',
+      value: `${stats.hitRatio}%`,
+      tone: 'text-indigo-700 bg-indigo-50 border-indigo-200 dark:text-indigo-300 dark:bg-indigo-950/60 dark:border-indigo-800',
+    },
+    {
+      label: 'Evictions',
+      value: stats.evictions,
+      tone: 'text-rose-700 bg-rose-50 border-rose-200 dark:text-rose-300 dark:bg-rose-950/60 dark:border-rose-800',
+    },
   ];
 
   return (
@@ -21,20 +37,20 @@ export default function CacheStatsCards({ stats }) {
         ))}
       </div>
 
-      <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 space-y-1">
+      <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
         <div className="flex justify-between">
           <span>Size / Capacity</span>
-          <span className="font-semibold text-slate-900">
+          <span className="font-semibold text-slate-900 dark:text-slate-100">
             {stats.currentSize} / {stats.capacity}
           </span>
         </div>
         <div className="flex justify-between">
           <span>Total Requests</span>
-          <span className="font-semibold text-slate-900">{stats.totalRequests}</span>
+          <span className="font-semibold text-slate-900 dark:text-slate-100">{stats.totalRequests}</span>
         </div>
         <div className="flex justify-between">
           <span>Last Evicted</span>
-          <span className="font-semibold text-slate-900 truncate max-w-[140px]">
+          <span className="max-w-[140px] truncate font-semibold text-slate-900 dark:text-slate-100">
             {stats.lastEvictedPage || 'None'}
           </span>
         </div>
