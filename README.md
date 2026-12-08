@@ -1,6 +1,6 @@
 # AI App Schema Loader with Smart Caching Engine
 
-A full-stack Java Spring Boot + React/Vite application that generates a validated 10-page application blueprint using Google Gemini, persists it to local JSON storage (`backend/data/blueprint.json`), simulates a 1,000 ms storage read delay, and accelerates repeated page reads through a custom thread-safe `HashMap` + hand-written `DoublyLinkedList` LRU cache.
+A full-stack Java Spring Boot + React/Vite application that generates a validated 10-page application blueprint using Google Gemini, persists it to local JSON storage (`backend/data/blueprint.json`), simulates a 1,000 ms storage read delay, and accelerates repeated page reads through a custom thread-safe `HashMap` + `DoublyLinkedList` LRU cache.
 
 ---
 
