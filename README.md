@@ -39,39 +39,7 @@ cd backend
 
 ---
 
-## Demo Script (Miss, Hit, Eviction, Resize, Edit + Invalidation)
 
-```powershell
-$base = "http://localhost:8080"
-
-# 1. Generate a 10-page blueprint
-Invoke-RestMethod -Uri "$base/api/blueprints/generate" -Method Post -ContentType "application/json" `
-  -Body '{"prompt":"Generate a 10-page Hospital Management System. Include Patients, Doctors, Appointments, Billing, Departments, Staff, Pharmacy, Lab Reports, Admissions, and Dashboard. Give each page field definitions and realistic sample records. Return JSON matching the required schema."}'
-
-# 2. Miss (~1,000 ms) vs Hit (instant)
-Measure-Command { Invoke-RestMethod "$base/api/pages/patients" }   # Miss (~1 s)
-Measure-Command { Invoke-RestMethod "$base/api/pages/patients" }   # Hit (< 20 ms)
-
-# 3. Fill capacity 4 and trigger eviction
-Invoke-RestMethod "$base/api/pages/doctors" | Out-Null
-Invoke-RestMethod "$base/api/pages/appointments" | Out-Null
-Invoke-RestMethod "$base/api/pages/billing" | Out-Null
-Invoke-RestMethod "$base/api/pages/departments" | Out-Null       # Evicts LRU
-Invoke-RestMethod "$base/api/cache/stats"
-Invoke-RestMethod "$base/api/cache/pages"
-
-# 4. Resize 4 -> 2 (evicts 2 oldest)
-Invoke-RestMethod -Uri "$base/api/cache/capacity" -Method Put -ContentType "application/json" -Body '{"capacity":2}'
-Invoke-RestMethod "$base/api/cache/pages"
-
-# 5. Edit + Invalidation (persists first, then invalidates without incrementing evictions)
-Invoke-RestMethod -Uri "$base/api/pages/departments" -Method Put -ContentType "application/json" `
-  -Body '{"pageName":"Departments Updated","fields":[{"fieldName":"name","label":"Department Name","type":"text","required":true}]}'
-Invoke-RestMethod "$base/api/cache/stats"
-Measure-Command { Invoke-RestMethod "$base/api/pages/departments" } # Miss (~1 s), loads updated page
-```
-
----
 
 ## Documentation
 - [Architecture](file:///c:/Users/Admin/Desktop/AI-App-Schema-Loader/docs/architecture.md)
