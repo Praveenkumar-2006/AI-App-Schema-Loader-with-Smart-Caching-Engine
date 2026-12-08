@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: schema-loader-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: schema_loader
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - schema_loader_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d schema_loader"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  schema_loader_pgdata:
