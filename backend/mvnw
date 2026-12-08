@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+
+BASEDIR=$(cd "$(dirname "$0")" && pwd)
+MVN_HOME="$HOME/.m2/wrapper/dists/apache-maven-3.9.9/apache-maven-3.9.9"
+DIST_URL=$(grep '^distributionUrl=' "$BASEDIR/.mvn/wrapper/maven-wrapper.properties" | cut -d'=' -f2)
+
+if [ ! -x "$MVN_HOME/bin/mvn" ]; then
+  mkdir -p "$HOME/.m2/wrapper/dists/apache-maven-3.9.9"
+  TMP_ZIP="$HOME/.m2/wrapper/dists/apache-maven-3.9.9/maven.zip"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$DIST_URL" -o "$TMP_ZIP"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO "$TMP_ZIP" "$DIST_URL"
+  else
+    echo "Neither curl nor wget found to download Maven." >&2
+    exit 1
+  fi
+  unzip -q "$TMP_ZIP" -d "$HOME/.m2/wrapper/dists/apache-maven-3.9.9"
+  rm -f "$TMP_ZIP"
+fi
+
+exec "$MVN_HOME/bin/mvn" "$@"

@@ -1,0 +1,1 @@
+Invoke-RestMethod -Uri "http://localhost:8080/api/cache/capacity" -Method Put -ContentType "application/json" -Body '{"capacity": 2}'

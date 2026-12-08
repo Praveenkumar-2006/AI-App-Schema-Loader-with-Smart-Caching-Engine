@@ -1,0 +1,134 @@
+{
+  "info": {
+    "name": "AI App Schema Loader API",
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "description": "Postman collection covering all 8 REST endpoints for the AI App Schema Loader with Smart Caching Engine.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Generate Blueprint",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"prompt\": \"Generate a 10-page Hospital Management System. Include Patients, Doctors, Appointments, Billing, Departments, Staff, Pharmacy, Lab Reports, Admissions, and Dashboard. Give each page field definitions and realistic sample records. Return JSON matching the required schema.\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/blueprints/generate",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "blueprints", "generate"]
+        }
+      }
+    },
+    {
+      "name": "2. Get Full Blueprint",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/blueprints",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "blueprints"]
+        }
+      }
+    },
+    {
+      "name": "3. List Page Summaries",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/pages",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "pages"]
+        }
+      }
+    },
+    {
+      "name": "4. Get Page By ID (via LRU Cache)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/pages/patients",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "pages", "patients"]
+        }
+      }
+    },
+    {
+      "name": "5. Update Page (Persist Then Invalidate)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pageName\": \"Patients Directory\",\n  \"fields\": [\n    {\n      \"fieldName\": \"full_name\",\n      \"label\": \"Full Name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"fieldName\": \"email\",\n      \"label\": \"Email Address\",\n      \"type\": \"email\",\n      \"required\": true\n    }\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/pages/patients",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "pages", "patients"]
+        }
+      }
+    },
+    {
+      "name": "6. Get Cache Stats",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/cache/stats",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "cache", "stats"]
+        }
+      }
+    },
+    {
+      "name": "7. Get Cached Pages (MRU to LRU)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/cache/pages",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "cache", "pages"]
+        }
+      }
+    },
+    {
+      "name": "8. Resize Cache Capacity",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"capacity\": 2\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/cache/capacity",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "cache", "capacity"]
+        }
+      }
+    }
+  ]
+}

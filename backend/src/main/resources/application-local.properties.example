@@ -1,0 +1,4 @@
+# Copy to application-local.properties for local overrides (never commit real secrets).
+# Preferred: set GEMINI_API_KEY and GEMINI_MODEL in your shell environment.
+# app.ai.gemini.model=gemini-3.5-flash-lite
+# app.cors.allowed-origin=http://localhost:5173
