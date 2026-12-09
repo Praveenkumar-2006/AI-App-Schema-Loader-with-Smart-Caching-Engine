@@ -4,18 +4,20 @@ This document explains every folder, file, and source code module in the reposit
 
 ---
 
-## Architecture & Request Flows
+## Architecture & Request Flows (PostgreSQL + Global LRU Cache)
 
-1. **Generate Blueprint (`POST /api/blueprints/generate`):**
-   `PromptInput.jsx` → `BlueprintController` → `BlueprintService` → `AIProviderManager` → `GeminiProvider` → `BlueprintValidator` (enforces 10 unique pages) → `StorageService.saveBlueprint` (`backend/data/blueprint.json`) → `LRUCache.clear()`.
-2. **Fetch Page (`GET /api/pages/{id}`):**
-   `PageSidebar.jsx` → `PageController` → `PageService.getPageById`:
-   - Checks `LRUCache.get(id)` **first** (lock released immediately). On **hit**, returns in `< 5 ms`.
-   - On **miss**, calls `StorageService.readBlueprintWithDelay()` (`1,000 ms` simulated delay without holding the cache lock), finds the page (or throws `404`), and inserts it via `LRUCache.put(id, page)`.
-3. **Edit Page (`PUT /api/pages/{id}`):**
-   `PageEditor.jsx` → `PageController` → `PageService.updatePage` → validates with `PageValidator` → persists to JSON **first** via `StorageService.saveBlueprint` → invalidates cache entry via `LRUCache.invalidate(id)` (does **not** increment `evictions`).
-4. **Inspect / Resize Cache (`GET /api/cache/stats`, `GET /api/cache/pages`, `PUT /api/cache/capacity`):**
-   `CacheController` → `CacheService` → `LRUCache`.
+1. **Generate Application (`POST /api/applications/generate`):**
+   `CreateApplicationModal.jsx` → `ApplicationController` → `BlueprintGenerationService` (non-transactional: checks duplicate name `409`, calls `AIProviderManager` → `GeminiProvider`, validates 10 distinct pages via `BlueprintValidator` + `BlueprintMapper`) → `BlueprintPersistenceService.saveApplicationWithPages` (single `@Transactional` insert of `applications` + 10 `schemas` rows with `pageKey` and `page_order` `0..9`).
+2. **Fetch Page (`GET /api/schemas/{id}`):**
+   `PageSidebar.jsx` → `PageSchemaController` → `PageSchemaService.getPage(UUID)`:
+   - Checks global `pageSchemaCache` (`LRUCache<UUID, CachedPage>`, default capacity `4`, `ReentrantLock`). On **hit**, returns immediately (`X-Cache: HIT`, `X-DB-Millis: 0`, `X-Simulated-Delay-Millis: 0`).
+   - On **miss**, captures `currentEpoch()`, loads from `PageSchemaReader.loadPage(id)` (`@Transactional(readOnly = true)` so the JDBC connection is released before sleeping), sleeps `app.storage.delay-ms` (`1,000 ms`), and inserts via `putIfEpoch(id, page, epoch)` (`X-Cache: MISS`).
+3. **Edit / Restore Page (`PUT /api/schemas/{id}`, `POST /api/schemas/{id}/versions/{n}/restore`):**
+   `PageEditor.jsx` / `VersionHistoryPanel.jsx` → `PageSchemaController` → `PageSchemaWriter` (`@Transactional`): checks optimistic lock `version` (`409` on mismatch), validates (`422`), inserts an append-only `PageSchemaVersionEntity` snapshot of the previous state, saves the updated `PageSchemaEntity`, touches parent `applications.updated_at`, and publishes `PagesChangedEvent` → `CacheInvalidationListener` (`@TransactionalEventListener(phase = AFTER_COMMIT)`) calls `pageSchemaCache.invalidateAll(...)`.
+4. **One-Time JSON Importer (`--spring.profiles.active=migrate-json`):**
+   `BlueprintJsonImporter` backs up `backend/data/blueprint.json` to `blueprint.json.bak-yyyyMMdd-HHmmss`, skips idempotently if the application name already exists, persists in one transaction, verifies JSON trees, and logs the legacy-to-UUID mapping table.
+5. **Inspect / Resize Cache (`GET /api/cache/stats`, `GET /api/cache/pages`, `PUT /api/cache/capacity`):**
+   `CacheController` → `CacheService` → `pageSchemaCache` (`LRUCache<UUID, CachedPage>`).
 
 ---
 
