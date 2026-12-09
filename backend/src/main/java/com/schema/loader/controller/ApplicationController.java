@@ -3,9 +3,12 @@ package com.schema.loader.controller;
 import com.schema.loader.dto.ApplicationResponse;
 import com.schema.loader.dto.ApplicationSummaryResponse;
 import com.schema.loader.dto.CreateApplicationRequest;
+import com.schema.loader.dto.GenerateApplicationRequest;
+import com.schema.loader.dto.GenerateApplicationResponse;
 import com.schema.loader.dto.PageSchemaSummaryResponse;
 import com.schema.loader.dto.UpdateApplicationRequest;
 import com.schema.loader.service.ApplicationService;
+import com.schema.loader.service.BlueprintGenerationService;
 import com.schema.loader.service.PageSchemaService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -28,12 +31,22 @@ public class ApplicationController {
 
     private final ApplicationService applicationService;
     private final PageSchemaService pageSchemaService;
+    private final BlueprintGenerationService blueprintGenerationService;
 
     public ApplicationController(
             ApplicationService applicationService,
-            PageSchemaService pageSchemaService) {
+            PageSchemaService pageSchemaService,
+            BlueprintGenerationService blueprintGenerationService) {
         this.applicationService = applicationService;
         this.pageSchemaService = pageSchemaService;
+        this.blueprintGenerationService = blueprintGenerationService;
+    }
+
+    @PostMapping("/generate")
+    public ResponseEntity<GenerateApplicationResponse> generateApplication(
+            @Valid @RequestBody GenerateApplicationRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(blueprintGenerationService.generateAndSave(request));
     }
 
     @PostMapping
