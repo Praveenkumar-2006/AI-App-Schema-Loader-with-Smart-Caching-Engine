@@ -18,4 +18,5 @@ taskkill /FI "WINDOWTITLE eq SchemaLoader-Backend*" /T /F >nul 2>&1
 taskkill /FI "WINDOWTITLE eq SchemaLoader-Frontend*" /T /F >nul 2>&1
 
 echo Stopped Backend (8080) and Frontend (5173).
+echo PostgreSQL keeps running in Docker ^(run "docker compose stop postgres" to stop it^).
 endlocal

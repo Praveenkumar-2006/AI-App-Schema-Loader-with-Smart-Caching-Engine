@@ -31,6 +31,23 @@ if not defined GEMINI_API_KEY (
     echo           Example: set GEMINI_API_KEY=your_api_key_here
 )
 
+where docker >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] Docker CLI was not found on PATH. Install or start Docker Desktop before running start.bat.
+    exit /b 1
+)
+
+echo Starting PostgreSQL container (docker compose up -d --wait postgres)...
+pushd "%ROOT_DIR%"
+docker compose up -d --wait postgres
+set "PG_EXIT=!errorlevel!"
+popd
+if not "!PG_EXIT!"=="0" (
+    echo [ERROR] Failed to start PostgreSQL via "docker compose up -d --wait postgres".
+    echo         Ensure Docker Desktop is running and try again.
+    exit /b 1
+)
+
 echo Starting AI App Schema Loader Backend (port 8080)...
 start "SchemaLoader-Backend" cmd /k "cd /d "%ROOT_DIR%\backend" && set "JAVA_HOME=%JAVA_HOME%" && set "PATH=%PATH%" && mvnw.cmd spring-boot:run"
 
