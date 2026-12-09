@@ -403,6 +403,47 @@ class PageSchemaIntegrationTest {
         assertEquals(2, stillCached.version());
     }
 
+    @Test
+    void cacheEndpoints_reflectPageSchemaCacheAndShrinkCapacityEvictsLru() throws Exception {
+        ApplicationEntity app = createApp("Cache API App " + UUID.randomUUID());
+        PageSchemaEntity p1 = createPage(app, "Patients", 0, "{}");
+        PageSchemaEntity p2 = createPage(app, "Doctors", 1, "{}");
+        PageSchemaEntity p3 = createPage(app, "Billing", 2, "{}");
+
+        // Ensure capacity starts at 4
+        mockMvc.perform(put("/api/cache/capacity")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"capacity\":4}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maxCapacity").value(100));
+
+        mockMvc.perform(get("/api/schemas/{id}", p1.getId())).andExpect(status().isOk());
+        mockMvc.perform(get("/api/schemas/{id}", p2.getId())).andExpect(status().isOk());
+        mockMvc.perform(get("/api/schemas/{id}", p3.getId())).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/cache/pages"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pages.length()").value(3))
+                .andExpect(jsonPath("$.pages[0].applicationName").value(app.getName()))
+                .andExpect(jsonPath("$.pages[0].pageName").value("Billing"))
+                .andExpect(jsonPath("$.pages[0].position").value("MRU"))
+                .andExpect(jsonPath("$.pages[2].pageName").value("Patients"))
+                .andExpect(jsonPath("$.pages[2].position").value("LRU"));
+
+        mockMvc.perform(put("/api/cache/capacity")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"capacity\":2}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.capacity").value(2))
+                .andExpect(jsonPath("$.currentSize").value(2))
+                .andExpect(jsonPath("$.evictions").value(1));
+
+        mockMvc.perform(put("/api/cache/capacity")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"capacity\":101}"))
+                .andExpect(status().isBadRequest());
+    }
+
     private ApplicationEntity createApp(String name) {
         ApplicationEntity app = new ApplicationEntity();
         app.setName(name);

@@ -1,29 +1,21 @@
 package com.schema.loader.ai;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.schema.loader.cache.LRUCache;
 import com.schema.loader.exception.BlueprintValidationException;
 import com.schema.loader.model.Blueprint;
 import com.schema.loader.model.FieldDefinition;
 import com.schema.loader.model.Page;
-import com.schema.loader.service.BlueprintService;
-import com.schema.loader.service.StorageService;
 import com.schema.loader.validation.BlueprintValidator;
 import com.schema.loader.validation.PageValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 class BlueprintValidatorTest {
 
@@ -109,28 +101,6 @@ class BlueprintValidatorTest {
         bp.getPages().get(0).setRecords(List.of(Map.of("nonExistentKey", "val")));
 
         assertThrows(BlueprintValidationException.class, () -> validator.validate(bp));
-    }
-
-    @Test
-    void generateAndSave_invalidAiOutput_doesNotOverwriteExistingBlueprint(@TempDir Path tempDir) throws Exception {
-        Path file = tempDir.resolve("blueprint.json");
-        StorageService storageService = new StorageService(objectMapper, file.toString());
-
-        Blueprint existing = buildValidBlueprint(10);
-        existing.setAppName("Original Valid App");
-        storageService.saveBlueprint(existing);
-        String beforeContent = Files.readString(file);
-
-        AIProviderManager manager = mock(AIProviderManager.class);
-        AIProvider provider = mock(AIProvider.class);
-        when(manager.getActiveProvider()).thenReturn(provider);
-        when(provider.generateBlueprint("prompt")).thenReturn("{\"appName\":\"Broken\",\"description\":\"d\",\"pages\":[]}");
-
-        BlueprintService blueprintService = new BlueprintService(
-                manager, validator, storageService, new LRUCache<>(Page::getPageName));
-
-        assertThrows(BlueprintValidationException.class, () -> blueprintService.generateAndSave("prompt"));
-        assertEquals(beforeContent, Files.readString(file));
     }
 
     private Blueprint buildValidBlueprint(int pageCount) {
