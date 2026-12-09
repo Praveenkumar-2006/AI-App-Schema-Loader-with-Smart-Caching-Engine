@@ -8,6 +8,14 @@ export default function PageViewer({
   loading,
   error,
   onEdit,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
+  restoring,
+  restoreError,
+  restoreConflict,
+  onReloadPage,
   onToggleHistory,
   showHistory,
   saveMessage,
@@ -86,6 +94,30 @@ export default function PageViewer({
               </span>
             </>
           )}
+          {onUndo && (
+            <button
+              type="button"
+              data-testid="undo-btn"
+              disabled={!canUndo || restoring}
+              onClick={onUndo}
+              title="Restore previous version"
+              className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Undo
+            </button>
+          )}
+          {onRedo && (
+            <button
+              type="button"
+              data-testid="redo-btn"
+              disabled={!canRedo || restoring}
+              onClick={onRedo}
+              title="Redo undone change"
+              className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              Redo
+            </button>
+          )}
           {onToggleHistory && (
             <button
               type="button"
@@ -108,6 +140,26 @@ export default function PageViewer({
           )}
         </div>
       </div>
+
+      {restoreError && (
+        <div
+          role="alert"
+          data-testid="restore-error-alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
+        >
+          <span>{restoreError}</span>
+          {restoreConflict && onReloadPage && (
+            <button
+              type="button"
+              data-testid="restore-reload-btn"
+              onClick={onReloadPage}
+              className="rounded-lg bg-amber-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-amber-700"
+            >
+              Reload Page
+            </button>
+          )}
+        </div>
+      )}
 
       {saveMessage && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">

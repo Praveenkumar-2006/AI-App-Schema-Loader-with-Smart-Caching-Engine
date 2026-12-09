@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getApplication, listApplicationSchemas } from '../services/applicationService.js';
-import { getSchema, updateSchema } from '../services/schemaService.js';
+import { getSchema, restoreSchemaVersion, updateSchema } from '../services/schemaService.js';
 import PageSidebar from '../components/PageSidebar.jsx';
 import PageViewer from '../components/PageViewer.jsx';
 import PageEditor from '../components/PageEditor.jsx';
@@ -33,6 +33,10 @@ export default function ApplicationViewerPage({
 
   const [showHistory, setShowHistory] = useState(false);
   const [historyRefreshToken, setHistoryRefreshToken] = useState(0);
+  const [redoVersion, setRedoVersion] = useState(null);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState('');
+  const [restoreConflict, setRestoreConflict] = useState(false);
 
   const loadAppAndSummaries = useCallback(async () => {
     setLoadingApp(true);
@@ -57,6 +61,9 @@ export default function ApplicationViewerPage({
     setCacheMeta(null);
     setEditing(false);
     setShowHistory(false);
+    setRedoVersion(null);
+    setRestoreError('');
+    setRestoreConflict(false);
     loadAppAndSummaries();
   }, [loadAppAndSummaries]);
 
@@ -87,6 +94,9 @@ export default function ApplicationViewerPage({
     setSaveError('');
     setConflictDetected(false);
     setSaveMessage('');
+    setRedoVersion(null);
+    setRestoreError('');
+    setRestoreConflict(false);
     await loadSelectedPage(pageId);
   };
 
@@ -98,6 +108,9 @@ export default function ApplicationViewerPage({
     try {
       await updateSchema(pageId, payload);
       setEditing(false);
+      setRedoVersion(null);
+      setRestoreError('');
+      setRestoreConflict(false);
       const summaries = await listApplicationSchemas(applicationId);
       setPages(summaries || []);
       await loadSelectedPage(pageId);
@@ -113,12 +126,47 @@ export default function ApplicationViewerPage({
     }
   };
 
+  const performRestore = async (targetVersion, isRedo = false) => {
+    if (!selectedPage) {
+      return;
+    }
+    setRestoring(true);
+    setRestoreError('');
+    setRestoreConflict(false);
+    setSaveMessage('');
+    try {
+      const res = await restoreSchemaVersion(selectedPage.id, targetVersion, {
+        version: selectedPage.version,
+      });
+      setRedoVersion(isRedo ? null : res.previousVersion);
+      const summaries = await listApplicationSchemas(applicationId);
+      setPages(summaries || []);
+      await loadSelectedPage(selectedPage.id);
+      setHistoryRefreshToken((n) => n + 1);
+      setSaveMessage(`Restored version v${res.restoredFromVersion} as new version v${res.version}.`);
+    } catch (err) {
+      if (err.status === 409) {
+        setRestoreConflict(true);
+        setRestoreError(
+          err.message || 'This page changed elsewhere or the restored name collides with another page. Reload to get the latest version.'
+        );
+      } else {
+        setRestoreError(err.message || 'Failed to restore version');
+      }
+    } finally {
+      setRestoring(false);
+    }
+  };
+
   const handleReloadAfterConflict = async () => {
     if (!selectedPageId) {
       return;
     }
     setConflictDetected(false);
     setSaveError('');
+    setRestoreConflict(false);
+    setRestoreError('');
+    setRedoVersion(null);
     setEditing(false);
     await loadSelectedPage(selectedPageId);
   };
@@ -212,6 +260,14 @@ export default function ApplicationViewerPage({
               loading={loadingPage}
               error={pageError}
               onEdit={selectedPage ? () => setEditing(true) : null}
+              onUndo={selectedPage ? () => performRestore(selectedPage.version - 1, false) : null}
+              onRedo={selectedPage ? () => performRestore(redoVersion, true) : null}
+              canUndo={Boolean(selectedPage && selectedPage.version > 1)}
+              canRedo={redoVersion != null}
+              restoring={restoring}
+              restoreError={restoreError}
+              restoreConflict={restoreConflict}
+              onReloadPage={handleReloadAfterConflict}
               onToggleHistory={selectedPage ? () => setShowHistory((v) => !v) : null}
               showHistory={showHistory}
               saveMessage={saveMessage}
@@ -221,7 +277,10 @@ export default function ApplicationViewerPage({
           {showHistory && selectedPage && (
             <VersionHistoryPanel
               schemaId={selectedPage.id}
+              currentPage={selectedPage}
               refreshToken={historyRefreshToken}
+              onRestoreVersion={(targetVersion) => performRestore(targetVersion, false)}
+              restoring={restoring}
             />
           )}
         </div>
