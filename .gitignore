@@ -28,3 +28,4 @@ backend/src/main/resources/application-local.properties
 
 # Runtime data
 backend/data/blueprint.json
+backend/data/blueprint.json.bak-*
