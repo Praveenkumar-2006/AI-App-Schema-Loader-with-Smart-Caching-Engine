@@ -13,9 +13,9 @@ import java.util.List;
 @Service
 public class CacheService {
 
-    private final LRUCache lruCache;
+    private final LRUCache<String, Page> lruCache;
 
-    public CacheService(LRUCache lruCache) {
+    public CacheService(LRUCache<String, Page> lruCache) {
         this.lruCache = lruCache;
     }
 

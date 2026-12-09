@@ -1,24 +1,22 @@
 package com.schema.loader.cache;
 
-import com.schema.loader.model.Page;
+public class CacheNode<K, V> {
 
-public class CacheNode {
+    final K key;
+    V value;
+    CacheNode<K, V> prev;
+    CacheNode<K, V> next;
 
-    final String key;
-    Page value;
-    CacheNode prev;
-    CacheNode next;
-
-    CacheNode(String key, Page value) {
+    CacheNode(K key, V value) {
         this.key = key;
         this.value = value;
     }
 
-    public String getKey() {
+    public K getKey() {
         return key;
     }
 
-    public Page getValue() {
+    public V getValue() {
         return value;
     }
 }

@@ -22,10 +22,10 @@ import java.util.stream.Collectors;
 public class PageService {
 
     private final StorageService storageService;
-    private final LRUCache lruCache;
+    private final LRUCache<String, Page> lruCache;
     private final PageValidator pageValidator;
 
-    public PageService(StorageService storageService, LRUCache lruCache, PageValidator pageValidator) {
+    public PageService(StorageService storageService, LRUCache<String, Page> lruCache, PageValidator pageValidator) {
         this.storageService = storageService;
         this.lruCache = lruCache;
         this.pageValidator = pageValidator;

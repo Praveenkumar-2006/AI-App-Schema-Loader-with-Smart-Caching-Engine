@@ -1,60 +1,75 @@
 package com.schema.loader.cache;
 
-import com.schema.loader.model.Page;
-
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 
 /**
  * Thread-safe custom LRU cache backed by HashMap + DoublyLinkedList.
  */
-public class LRUCache {
+public class LRUCache<K, V> {
 
     public static final int DEFAULT_CAPACITY = 4;
     public static final int DEFAULT_MAX_CAPACITY = 100;
 
-    private final Map<String, CacheNode> map;
-    private final DoublyLinkedList list;
+    private final Map<K, CacheNode<K, V>> map;
+    private final DoublyLinkedList<K, V> list;
     private final ReentrantLock lock;
     private final int maxCapacity;
+    private final Function<V, String> labelOf;
 
     private int capacity;
     private long hits;
     private long misses;
     private long evictions;
+    private long invalidationEpoch;
     private String lastEvictedPage;
 
     public LRUCache() {
-        this(DEFAULT_CAPACITY, DEFAULT_MAX_CAPACITY);
+        this(DEFAULT_CAPACITY, DEFAULT_MAX_CAPACITY, null);
     }
 
     public LRUCache(int initialCapacity) {
-        this(initialCapacity, DEFAULT_MAX_CAPACITY);
+        this(initialCapacity, DEFAULT_MAX_CAPACITY, null);
     }
 
     public LRUCache(int initialCapacity, int maxCapacity) {
+        this(initialCapacity, maxCapacity, null);
+    }
+
+    public LRUCache(Function<V, String> labelOf) {
+        this(DEFAULT_CAPACITY, DEFAULT_MAX_CAPACITY, labelOf);
+    }
+
+    public LRUCache(int initialCapacity, Function<V, String> labelOf) {
+        this(initialCapacity, DEFAULT_MAX_CAPACITY, labelOf);
+    }
+
+    public LRUCache(int initialCapacity, int maxCapacity, Function<V, String> labelOf) {
         if (maxCapacity < 1) {
             throw new IllegalArgumentException("maxCapacity must be >= 1");
         }
         validateCapacity(initialCapacity, maxCapacity);
         this.maxCapacity = maxCapacity;
         this.capacity = initialCapacity;
+        this.labelOf = labelOf;
         this.map = new HashMap<>();
-        this.list = new DoublyLinkedList();
+        this.list = new DoublyLinkedList<>();
         this.lock = new ReentrantLock();
     }
 
-    public Page get(String key) {
+    public V get(K key) {
         if (key == null) {
             return null;
         }
         lock.lock();
         try {
-            CacheNode node = map.get(key);
+            CacheNode<K, V> node = map.get(key);
             if (node == null) {
                 misses++;
                 return null;
@@ -67,41 +82,59 @@ public class LRUCache {
         }
     }
 
-    public void put(String key, Page value) {
+    public void put(K key, V value) {
         if (key == null || value == null) {
             return;
         }
         lock.lock();
         try {
-            CacheNode existing = map.get(key);
-            if (existing != null) {
-                existing.value = value;
-                list.moveToFirst(existing);
-                return;
-            }
-
-            CacheNode node = new CacheNode(key, value);
-            map.put(key, node);
-            list.addFirst(node);
-
-            while (map.size() > capacity) {
-                evictLruLocked();
-            }
+            putLocked(key, value);
         } finally {
             lock.unlock();
         }
     }
 
     /**
-     * Removes a stale entry if present. Intentional invalidation does NOT count as an eviction.
+     * Inserts the entry only if the cache invalidation epoch still matches expectedEpoch.
+     * Prevents an in-flight miss from writing stale data after a concurrent invalidation or clear.
      */
-    public boolean invalidate(String key) {
+    public boolean putIfEpoch(K key, V value, long expectedEpoch) {
+        if (key == null || value == null) {
+            return false;
+        }
+        lock.lock();
+        try {
+            if (invalidationEpoch != expectedEpoch) {
+                return false;
+            }
+            putLocked(key, value);
+            return true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public long currentEpoch() {
+        lock.lock();
+        try {
+            return invalidationEpoch;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Always increments the invalidation epoch (even if the key is not currently cached)
+     * and removes the entry if present. Intentional invalidation does NOT count as an eviction.
+     */
+    public boolean invalidate(K key) {
         if (key == null) {
             return false;
         }
         lock.lock();
         try {
-            CacheNode existing = map.remove(key);
+            invalidationEpoch++;
+            CacheNode<K, V> existing = map.remove(key);
             if (existing == null) {
                 return false;
             }
@@ -113,7 +146,33 @@ public class LRUCache {
     }
 
     /**
+     * Increments the invalidation epoch once under a single lock acquisition and removes
+     * every cached key in the given collection.
+     */
+    public void invalidateAll(Collection<K> keys) {
+        if (keys == null) {
+            return;
+        }
+        lock.lock();
+        try {
+            invalidationEpoch++;
+            for (K key : keys) {
+                if (key == null) {
+                    continue;
+                }
+                CacheNode<K, V> existing = map.remove(key);
+                if (existing != null) {
+                    list.remove(existing);
+                }
+            }
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
      * Validates and sets new capacity, then evicts LRU entries until size <= capacity.
+     * Does not change the invalidation epoch.
      */
     public CacheStats resize(int newCapacity) {
         lock.lock();
@@ -129,7 +188,7 @@ public class LRUCache {
         }
     }
 
-    public List<Page> getPages() {
+    public List<V> getPages() {
         lock.lock();
         try {
             return list.toList();
@@ -150,6 +209,7 @@ public class LRUCache {
     public void clear() {
         lock.lock();
         try {
+            invalidationEpoch++;
             map.clear();
             list.clear();
         } finally {
@@ -175,14 +235,32 @@ public class LRUCache {
         }
     }
 
+    private void putLocked(K key, V value) {
+        CacheNode<K, V> existing = map.get(key);
+        if (existing != null) {
+            existing.value = value;
+            list.moveToFirst(existing);
+            return;
+        }
+
+        CacheNode<K, V> node = new CacheNode<>(key, value);
+        map.put(key, node);
+        list.addFirst(node);
+
+        while (map.size() > capacity) {
+            evictLruLocked();
+        }
+    }
+
     private void evictLruLocked() {
-        CacheNode evicted = list.removeLast();
+        CacheNode<K, V> evicted = list.removeLast();
         if (evicted != null) {
             map.remove(evicted.key);
             evictions++;
-            lastEvictedPage = (evicted.value != null && evicted.value.getPageName() != null)
-                    ? evicted.value.getPageName()
-                    : evicted.key;
+            String label = (evicted.value != null && labelOf != null)
+                    ? labelOf.apply(evicted.value)
+                    : null;
+            lastEvictedPage = label != null ? label : evicted.key.toString();
         }
     }
 
@@ -196,6 +274,7 @@ public class LRUCache {
         }
         return new CacheStats(
                 capacity,
+                maxCapacity,
                 map.size(),
                 hits,
                 misses,

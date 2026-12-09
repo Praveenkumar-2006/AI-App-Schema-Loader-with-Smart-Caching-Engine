@@ -1,31 +1,27 @@
 package com.schema.loader.cache;
 
-import com.schema.loader.model.Page;
-
 import java.util.ArrayList;
 import java.util.List;
 
+public class DoublyLinkedList<K, V> {
 
-
-public class DoublyLinkedList {
-
-    private final CacheNode head;
-    private final CacheNode tail;
+    private final CacheNode<K, V> head;
+    private final CacheNode<K, V> tail;
     private int size;
 
     public DoublyLinkedList() {
-        this.head = new CacheNode(null, null);
-        this.tail = new CacheNode(null, null);
+        this.head = new CacheNode<>(null, null);
+        this.tail = new CacheNode<>(null, null);
         this.head.next = this.tail;
         this.tail.prev = this.head;
         this.size = 0;
     }
 
-    public void addFirst(CacheNode node) {
+    public void addFirst(CacheNode<K, V> node) {
         if (node == null) {
             return;
         }
-        CacheNode oldFirst = head.next;
+        CacheNode<K, V> oldFirst = head.next;
         node.prev = head;
         node.next = oldFirst;
         head.next = node;
@@ -33,7 +29,7 @@ public class DoublyLinkedList {
         size++;
     }
 
-    public void remove(CacheNode node) {
+    public void remove(CacheNode<K, V> node) {
         if (node == null || node == head || node == tail || node.prev == null || node.next == null) {
             return;
         }
@@ -44,7 +40,7 @@ public class DoublyLinkedList {
         size--;
     }
 
-    public void moveToFirst(CacheNode node) {
+    public void moveToFirst(CacheNode<K, V> node) {
         if (node == null || node == head || node == tail) {
             return;
         }
@@ -55,19 +51,19 @@ public class DoublyLinkedList {
         addFirst(node);
     }
 
-    public CacheNode removeLast() {
+    public CacheNode<K, V> removeLast() {
         if (size == 0 || tail.prev == head) {
             return null;
         }
-        CacheNode lru = tail.prev;
+        CacheNode<K, V> lru = tail.prev;
         remove(lru);
         return lru;
     }
 
     public void clear() {
-        CacheNode current = head.next;
+        CacheNode<K, V> current = head.next;
         while (current != tail) {
-            CacheNode next = current.next;
+            CacheNode<K, V> next = current.next;
             current.prev = null;
             current.next = null;
             current = next;
@@ -77,14 +73,14 @@ public class DoublyLinkedList {
         size = 0;
     }
 
-    public List<Page> toList() {
-        List<Page> pages = new ArrayList<>(size);
-        CacheNode current = head.next;
+    public List<V> toList() {
+        List<V> values = new ArrayList<>(size);
+        CacheNode<K, V> current = head.next;
         while (current != tail) {
-            pages.add(current.value);
+            values.add(current.value);
             current = current.next;
         }
-        return pages;
+        return values;
     }
 
     public int size() {

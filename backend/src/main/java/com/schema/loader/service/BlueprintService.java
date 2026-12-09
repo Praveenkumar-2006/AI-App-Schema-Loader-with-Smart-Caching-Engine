@@ -3,6 +3,7 @@ package com.schema.loader.service;
 import com.schema.loader.ai.AIProviderManager;
 import com.schema.loader.cache.LRUCache;
 import com.schema.loader.model.Blueprint;
+import com.schema.loader.model.Page;
 import com.schema.loader.validation.BlueprintValidator;
 import org.springframework.stereotype.Service;
 
@@ -12,13 +13,13 @@ public class BlueprintService {
     private final AIProviderManager aiProviderManager;
     private final BlueprintValidator blueprintValidator;
     private final StorageService storageService;
-    private final LRUCache lruCache;
+    private final LRUCache<String, Page> lruCache;
 
     public BlueprintService(
             AIProviderManager aiProviderManager,
             BlueprintValidator blueprintValidator,
             StorageService storageService,
-            LRUCache lruCache) {
+            LRUCache<String, Page> lruCache) {
         this.aiProviderManager = aiProviderManager;
         this.blueprintValidator = blueprintValidator;
         this.storageService = storageService;

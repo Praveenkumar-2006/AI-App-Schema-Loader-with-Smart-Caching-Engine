@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.schema.loader.cache.LRUCache;
+import com.schema.loader.model.Page;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,9 +21,9 @@ public class AppConfig {
     }
 
     @Bean
-    public LRUCache lruCache(
+    public LRUCache<String, Page> lruCache(
             @Value("${app.cache.default-capacity:4}") int defaultCapacity,
             @Value("${app.cache.max-capacity:100}") int maxCapacity) {
-        return new LRUCache(defaultCapacity, maxCapacity);
+        return new LRUCache<>(defaultCapacity, maxCapacity, Page::getPageName);
     }
 }

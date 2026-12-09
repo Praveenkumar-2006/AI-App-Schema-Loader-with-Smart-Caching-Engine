@@ -4,6 +4,7 @@ import com.schema.loader.cache.CacheStats;
 
 public record CacheStatsResponse(
         int capacity,
+        int maxCapacity,
         int currentSize,
         long hits,
         long misses,
@@ -15,6 +16,7 @@ public record CacheStatsResponse(
     public static CacheStatsResponse from(CacheStats stats) {
         return new CacheStatsResponse(
                 stats.capacity(),
+                stats.maxCapacity(),
                 stats.currentSize(),
                 stats.hits(),
                 stats.misses(),
