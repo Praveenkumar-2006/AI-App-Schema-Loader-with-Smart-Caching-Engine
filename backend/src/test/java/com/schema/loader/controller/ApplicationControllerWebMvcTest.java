@@ -2,14 +2,19 @@ package com.schema.loader.controller;
 
 import com.schema.loader.dto.ApplicationResponse;
 import com.schema.loader.dto.ApplicationSummaryResponse;
+import com.schema.loader.dto.GenerateApplicationResponse;
 import com.schema.loader.dto.PageSchemaSummaryResponse;
+import com.schema.loader.exception.AIProviderException;
 import com.schema.loader.exception.ConflictException;
 import com.schema.loader.exception.ResourceNotFoundException;
+import com.schema.loader.exception.SchemaValidationException;
 import com.schema.loader.service.ApplicationService;
+import com.schema.loader.service.BlueprintGenerationService;
 import com.schema.loader.service.PageSchemaService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,6 +25,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -40,6 +46,9 @@ class ApplicationControllerWebMvcTest {
 
     @MockitoBean
     private PageSchemaService pageSchemaService;
+
+    @MockitoBean
+    private BlueprintGenerationService blueprintGenerationService;
 
     @Test
     void createApplication_returns201() throws Exception {
@@ -143,5 +152,34 @@ class ApplicationControllerWebMvcTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].pageName").value("Patients"))
                 .andExpect(jsonPath("$[0].schemaJson").doesNotExist());
+    }
+
+    @Test
+    void generateApplication_returns201AndMaps502And422() throws Exception {
+        UUID appId = UUID.randomUUID();
+        ApplicationSummaryResponse appSummary = new ApplicationSummaryResponse(
+                appId, "Clinic", "Build a clinic", "Health", 10L, Instant.now());
+        doReturn(new GenerateApplicationResponse(appSummary, List.of()))
+                .when(blueprintGenerationService).generateAndSave(any());
+
+        mockMvc.perform(post("/api/applications/generate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Clinic\",\"description\":\"Build a clinic\",\"category\":\"Health\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.application.name").value("Clinic"));
+
+        doThrow(new AIProviderException("Gemini down", HttpStatus.BAD_GATEWAY))
+                .when(blueprintGenerationService).generateAndSave(any());
+        mockMvc.perform(post("/api/applications/generate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Clinic\",\"description\":\"Build a clinic\"}"))
+                .andExpect(status().isBadGateway());
+
+        doThrow(new SchemaValidationException("Must contain 10 pages"))
+                .when(blueprintGenerationService).generateAndSave(any());
+        mockMvc.perform(post("/api/applications/generate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Clinic\",\"description\":\"Build a clinic\"}"))
+                .andExpect(status().isUnprocessableEntity());
     }
 }
