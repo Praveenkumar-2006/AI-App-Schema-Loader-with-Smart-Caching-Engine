@@ -2,93 +2,174 @@
   "info": {
     "name": "AI App Schema Loader API",
     "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-    "description": "Postman collection covering all 8 REST endpoints for the AI App Schema Loader with Smart Caching Engine.",
+    "description": "Postman collection covering the PostgreSQL-backed Applications, Page Schemas, Version History/Restore, and Smart LRU Cache endpoints.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:8080"
-    }
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "appId", "value": "00000000-0000-0000-0000-000000000000" },
+    { "key": "schemaId", "value": "00000000-0000-0000-0000-000000000000" }
   ],
   "item": [
     {
-      "name": "1. Generate Blueprint",
+      "name": "1. Generate Application (Gemini -> PostgreSQL)",
       "request": {
         "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"prompt\": \"Generate a 10-page Hospital Management System. Include Patients, Doctors, Appointments, Billing, Departments, Staff, Pharmacy, Lab Reports, Admissions, and Dashboard. Give each page field definitions and realistic sample records. Return JSON matching the required schema.\"\n}"
+          "raw": "{\n  \"name\": \"Clinic Portal\",\n  \"description\": \"Generate a 10-page Clinic Management System with Patients, Doctors, Appointments, Billing, Departments, Staff, Pharmacy, Lab Reports, Admissions, and Dashboard.\",\n  \"category\": \"Healthcare\"\n}"
         },
         "url": {
-          "raw": "{{baseUrl}}/api/blueprints/generate",
+          "raw": "{{baseUrl}}/api/applications/generate",
           "host": ["{{baseUrl}}"],
-          "path": ["api", "blueprints", "generate"]
+          "path": ["api", "applications", "generate"]
         }
       }
     },
     {
-      "name": "2. Get Full Blueprint",
+      "name": "2. Create Application (Metadata Only)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Inventory Tracker\",\n  \"description\": \"Warehouse management\",\n  \"category\": \"Operations\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/applications",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "applications"]
+        }
+      }
+    },
+    {
+      "name": "3. List Applications",
       "request": {
         "method": "GET",
         "url": {
-          "raw": "{{baseUrl}}/api/blueprints",
+          "raw": "{{baseUrl}}/api/applications",
           "host": ["{{baseUrl}}"],
-          "path": ["api", "blueprints"]
+          "path": ["api", "applications"]
         }
       }
     },
     {
-      "name": "3. List Page Summaries",
+      "name": "4. Get Application By ID",
       "request": {
         "method": "GET",
         "url": {
-          "raw": "{{baseUrl}}/api/pages",
+          "raw": "{{baseUrl}}/api/applications/{{appId}}",
           "host": ["{{baseUrl}}"],
-          "path": ["api", "pages"]
+          "path": ["api", "applications", "{{appId}}"]
         }
       }
     },
     {
-      "name": "4. Get Page By ID (via LRU Cache)",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "{{baseUrl}}/api/pages/patients",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "pages", "patients"]
-        }
-      }
-    },
-    {
-      "name": "5. Update Page (Persist Then Invalidate)",
+      "name": "5. Update Application Metadata",
       "request": {
         "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"pageName\": \"Patients Directory\",\n  \"fields\": [\n    {\n      \"fieldName\": \"full_name\",\n      \"label\": \"Full Name\",\n      \"type\": \"text\",\n      \"required\": true\n    },\n    {\n      \"fieldName\": \"email\",\n      \"label\": \"Email Address\",\n      \"type\": \"email\",\n      \"required\": true\n    }\n  ]\n}"
+          "raw": "{\n  \"name\": \"Hospital Management System\",\n  \"description\": \"Updated description\",\n  \"category\": \"Healthcare\"\n}"
         },
         "url": {
-          "raw": "{{baseUrl}}/api/pages/patients",
+          "raw": "{{baseUrl}}/api/applications/{{appId}}",
           "host": ["{{baseUrl}}"],
-          "path": ["api", "pages", "patients"]
+          "path": ["api", "applications", "{{appId}}"]
         }
       }
     },
     {
-      "name": "6. Get Cache Stats",
+      "name": "6. Delete Application",
+      "request": {
+        "method": "DELETE",
+        "url": {
+          "raw": "{{baseUrl}}/api/applications/{{appId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "applications", "{{appId}}"]
+        }
+      }
+    },
+    {
+      "name": "7. List Application Page Summaries",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/applications/{{appId}}/schemas",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "applications", "{{appId}}", "schemas"]
+        }
+      }
+    },
+    {
+      "name": "8. Get Page Schema (LRU Cache + Headers)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/schemas/{{schemaId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "schemas", "{{schemaId}}"]
+        }
+      }
+    },
+    {
+      "name": "9. Update Page Schema (Optimistic Lock + Snapshot)",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pageName\": \"Patients Directory\",\n  \"schemaJson\": {\n    \"pageKey\": \"patients\",\n    \"fields\": [\n      { \"fieldName\": \"full_name\", \"label\": \"Full Name\", \"type\": \"text\", \"required\": true }\n    ],\n    \"records\": []\n  },\n  \"version\": 1,\n  \"changeSummary\": \"Renamed page\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/schemas/{{schemaId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "schemas", "{{schemaId}}"]
+        }
+      }
+    },
+    {
+      "name": "10. List Page Schema Versions",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/schemas/{{schemaId}}/versions",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "schemas", "{{schemaId}}", "versions"]
+        }
+      }
+    },
+    {
+      "name": "11. Get Specific Page Schema Version",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/api/schemas/{{schemaId}}/versions/1",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "schemas", "{{schemaId}}", "versions", "1"]
+        }
+      }
+    },
+    {
+      "name": "12. Restore Page Schema Version",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"version\": 2\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/schemas/{{schemaId}}/versions/1/restore",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "schemas", "{{schemaId}}", "versions", "1", "restore"]
+        }
+      }
+    },
+    {
+      "name": "13. Get Cache Stats",
       "request": {
         "method": "GET",
         "url": {
@@ -99,7 +180,7 @@
       }
     },
     {
-      "name": "7. Get Cached Pages (MRU to LRU)",
+      "name": "14. Get Cached Pages (MRU -> LRU)",
       "request": {
         "method": "GET",
         "url": {
@@ -110,15 +191,10 @@
       }
     },
     {
-      "name": "8. Resize Cache Capacity",
+      "name": "15. Resize Cache Capacity",
       "request": {
         "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"capacity\": 2\n}"
