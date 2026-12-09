@@ -26,4 +26,6 @@ public interface PageSchemaRepository extends JpaRepository<PageSchemaEntity, UU
     List<UUID> findIdsByApplicationId(@Param("applicationId") UUID applicationId);
 
     long countByApplicationId(UUID applicationId);
+
+    boolean existsByApplicationIdAndPageNameAndIdNot(UUID applicationId, String pageName, UUID id);
 }

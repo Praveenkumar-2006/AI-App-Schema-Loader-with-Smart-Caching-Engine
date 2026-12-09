@@ -3,6 +3,8 @@ package com.schema.loader.controller;
 import com.schema.loader.dto.PageSchemaResponse;
 import com.schema.loader.dto.PageSchemaVersionResponse;
 import com.schema.loader.dto.PageSchemaVersionSummaryResponse;
+import com.schema.loader.dto.RestorePageVersionRequest;
+import com.schema.loader.dto.RestorePageVersionResponse;
 import com.schema.loader.dto.UpdatePageSchemaRequest;
 import com.schema.loader.service.PageSchemaService;
 import com.schema.loader.service.PageSchemaService.PageReadResult;
@@ -10,6 +12,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -56,5 +59,13 @@ public class PageSchemaController {
             @PathVariable("id") UUID id,
             @PathVariable("n") int versionNumber) {
         return ResponseEntity.ok(pageSchemaService.getVersion(id, versionNumber));
+    }
+
+    @PostMapping("/{id}/versions/{n}/restore")
+    public ResponseEntity<RestorePageVersionResponse> restoreVersion(
+            @PathVariable("id") UUID id,
+            @PathVariable("n") int versionNumber,
+            @Valid @RequestBody RestorePageVersionRequest request) {
+        return ResponseEntity.ok(pageSchemaService.restoreVersion(id, versionNumber, request));
     }
 }

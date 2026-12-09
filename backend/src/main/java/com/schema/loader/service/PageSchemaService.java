@@ -6,6 +6,8 @@ import com.schema.loader.dto.PageSchemaResponse;
 import com.schema.loader.dto.PageSchemaSummaryResponse;
 import com.schema.loader.dto.PageSchemaVersionResponse;
 import com.schema.loader.dto.PageSchemaVersionSummaryResponse;
+import com.schema.loader.dto.RestorePageVersionRequest;
+import com.schema.loader.dto.RestorePageVersionResponse;
 import com.schema.loader.dto.UpdatePageSchemaRequest;
 import com.schema.loader.exception.ResourceNotFoundException;
 import com.schema.loader.exception.StorageException;
@@ -97,6 +99,13 @@ public class PageSchemaService {
 
     public PageSchemaResponse updatePage(UUID id, UpdatePageSchemaRequest request) {
         return pageSchemaWriter.updatePage(id, request);
+    }
+
+    public RestorePageVersionResponse restoreVersion(
+            UUID id,
+            int versionNumber,
+            RestorePageVersionRequest request) {
+        return pageSchemaWriter.restoreVersion(id, versionNumber, request);
     }
 
     @Transactional(readOnly = true)

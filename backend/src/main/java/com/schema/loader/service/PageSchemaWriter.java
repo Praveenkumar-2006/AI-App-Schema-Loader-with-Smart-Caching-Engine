@@ -1,6 +1,9 @@
 package com.schema.loader.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.schema.loader.dto.PageSchemaResponse;
+import com.schema.loader.dto.RestorePageVersionRequest;
+import com.schema.loader.dto.RestorePageVersionResponse;
 import com.schema.loader.dto.UpdatePageSchemaRequest;
 import com.schema.loader.event.PagesChangedEvent;
 import com.schema.loader.exception.ConflictException;
@@ -43,34 +46,19 @@ public class PageSchemaWriter {
         PageSchemaEntity entity = pageSchemaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Page schema not found: " + id));
 
-        if (!Objects.equals(request.version(), entity.getVersion())) {
-            throw new ConflictException(
-                    "Version conflict: expected " + entity.getVersion() + " but got " + request.version());
-        }
+        UUID applicationId = entity.getApplication().getId();
+        String applicationName = entity.getApplication().getName();
 
-        if (request.pageName() == null || request.pageName().isBlank()) {
-            throw new SchemaValidationException("pageName must not be blank");
-        }
-        if (request.schemaJson() == null || !request.schemaJson().isObject()) {
-            throw new SchemaValidationException("schemaJson must be a JSON object");
-        }
+        PageSchemaEntity saved = applyUpdate(
+                entity,
+                applicationId,
+                request.version(),
+                request.pageName(),
+                request.schemaJson(),
+                request.changeSummary()
+        );
 
-        // Snapshot previous state before mutating the entity
-        PageSchemaVersionEntity snapshot = new PageSchemaVersionEntity();
-        snapshot.setSchema(entity);
-        snapshot.setVersionNumber(entity.getVersion());
-        snapshot.setPageName(entity.getPageName());
-        snapshot.setSchemaSnapshot(entity.getSchemaJson().deepCopy());
-        snapshot.setChangeSummary(request.changeSummary());
-        pageSchemaVersionRepository.saveAndFlush(snapshot);
-
-        entity.setPageName(request.pageName().trim());
-        entity.setSchemaJson(request.schemaJson().deepCopy());
-        PageSchemaEntity saved = pageSchemaRepository.saveAndFlush(entity);
-
-        UUID applicationId = saved.getApplication().getId();
-        String applicationName = saved.getApplication().getName();
-        PageSchemaResponse response = new PageSchemaResponse(
+        return new PageSchemaResponse(
                 saved.getId(),
                 applicationId,
                 applicationName,
@@ -79,10 +67,90 @@ public class PageSchemaWriter {
                 saved.getVersion(),
                 saved.getSchemaJson().deepCopy()
         );
+    }
+
+    @Transactional
+    public RestorePageVersionResponse restoreVersion(
+            UUID id,
+            int targetVersionNumber,
+            RestorePageVersionRequest request) {
+        PageSchemaEntity entity = pageSchemaRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Page schema not found: " + id));
+
+        PageSchemaVersionEntity targetSnapshot = pageSchemaVersionRepository
+                .findBySchemaIdAndVersionNumber(id, targetVersionNumber)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Version " + targetVersionNumber + " not found for page schema " + id));
+
+        int previousVersion = entity.getVersion();
+        UUID applicationId = entity.getApplication().getId();
+        String summary = (request.changeSummary() == null || request.changeSummary().isBlank())
+                ? "Restored from version " + targetVersionNumber
+                : request.changeSummary().trim();
+
+        PageSchemaEntity saved = applyUpdate(
+                entity,
+                applicationId,
+                request.version(),
+                targetSnapshot.getPageName(),
+                targetSnapshot.getSchemaSnapshot(),
+                summary
+        );
+
+        return new RestorePageVersionResponse(
+                saved.getId(),
+                saved.getPageName(),
+                saved.getPageOrder(),
+                saved.getVersion(),
+                saved.getUpdatedAt(),
+                targetVersionNumber,
+                previousVersion
+        );
+    }
+
+    private PageSchemaEntity applyUpdate(
+            PageSchemaEntity entity,
+            UUID applicationId,
+            Integer expectedVersion,
+            String rawPageName,
+            JsonNode newSchemaJson,
+            String changeSummary) {
+        if (!Objects.equals(expectedVersion, entity.getVersion())) {
+            throw new ConflictException(
+                    "Version conflict: expected " + entity.getVersion() + " but got " + expectedVersion);
+        }
+
+        if (rawPageName == null || rawPageName.isBlank()) {
+            throw new SchemaValidationException("pageName must not be blank");
+        }
+        if (newSchemaJson == null || !newSchemaJson.isObject()) {
+            throw new SchemaValidationException("schemaJson must be a JSON object");
+        }
+
+        String trimmedName = rawPageName.trim();
+        if (!trimmedName.equals(entity.getPageName())
+                && pageSchemaRepository.existsByApplicationIdAndPageNameAndIdNot(
+                        applicationId, trimmedName, entity.getId())) {
+            throw new ConflictException(
+                    "A page named '" + trimmedName + "' already exists in this application");
+        }
+
+        // Snapshot previous state before mutating the entity
+        PageSchemaVersionEntity snapshot = new PageSchemaVersionEntity();
+        snapshot.setSchema(entity);
+        snapshot.setVersionNumber(entity.getVersion());
+        snapshot.setPageName(entity.getPageName());
+        snapshot.setSchemaSnapshot(entity.getSchemaJson().deepCopy());
+        snapshot.setChangeSummary(changeSummary);
+        pageSchemaVersionRepository.saveAndFlush(snapshot);
+
+        entity.setPageName(trimmedName);
+        entity.setSchemaJson(newSchemaJson.deepCopy());
+        PageSchemaEntity saved = pageSchemaRepository.saveAndFlush(entity);
 
         applicationRepository.touchUpdatedAt(applicationId);
-        eventPublisher.publishEvent(new PagesChangedEvent(Set.of(id)));
+        eventPublisher.publishEvent(new PagesChangedEvent(Set.of(saved.getId())));
 
-        return response;
+        return saved;
     }
 }
