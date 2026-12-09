@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.schema.loader.dto.PageSchemaResponse;
 import com.schema.loader.dto.PageSchemaVersionResponse;
 import com.schema.loader.dto.PageSchemaVersionSummaryResponse;
+import com.schema.loader.dto.RestorePageVersionResponse;
 import com.schema.loader.exception.ConflictException;
 import com.schema.loader.exception.ResourceNotFoundException;
 import com.schema.loader.exception.SchemaValidationException;
@@ -24,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -129,5 +131,35 @@ class PageSchemaControllerWebMvcTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.versionNumber").value(1))
                 .andExpect(jsonPath("$.schemaSnapshot.fields").isArray());
+    }
+
+    @Test
+    void restoreVersion_returns200AndMaps404And409() throws Exception {
+        UUID pageId = UUID.randomUUID();
+        when(pageSchemaService.restoreVersion(eq(pageId), eq(1), any()))
+                .thenReturn(new RestorePageVersionResponse(
+                        pageId, "Patients", 0, 4, Instant.now(), 1, 3));
+
+        mockMvc.perform(post("/api/schemas/{id}/versions/{n}/restore", pageId, 1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(4))
+                .andExpect(jsonPath("$.restoredFromVersion").value(1))
+                .andExpect(jsonPath("$.previousVersion").value(3));
+
+        when(pageSchemaService.restoreVersion(eq(pageId), eq(99), any()))
+                .thenThrow(new ResourceNotFoundException("Version not found"));
+        mockMvc.perform(post("/api/schemas/{id}/versions/{n}/restore", pageId, 99)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":4}"))
+                .andExpect(status().isNotFound());
+
+        when(pageSchemaService.restoreVersion(eq(pageId), eq(1), any()))
+                .thenThrow(new ConflictException("Version conflict"));
+        mockMvc.perform(post("/api/schemas/{id}/versions/{n}/restore", pageId, 1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":2}"))
+                .andExpect(status().isConflict());
     }
 }

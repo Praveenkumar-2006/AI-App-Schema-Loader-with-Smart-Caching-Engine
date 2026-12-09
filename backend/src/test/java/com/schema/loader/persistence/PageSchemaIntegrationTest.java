@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.schema.loader.cache.CachedPage;
 import com.schema.loader.cache.LRUCache;
+import com.schema.loader.dto.RestorePageVersionRequest;
 import com.schema.loader.dto.UpdatePageSchemaRequest;
 import com.schema.loader.persistence.entity.ApplicationEntity;
 import com.schema.loader.persistence.entity.PageSchemaEntity;
@@ -37,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -249,6 +251,156 @@ class PageSchemaIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("should-not-leak"))))
                 .andExpect(content().string(not(containsString("schemaJson"))));
+    }
+
+    @Test
+    void restoreVersion_appendsHistorySupportsRedoEvictsCacheAndHandlesErrors() throws Exception {
+        ApplicationEntity app = createApp("Restore App " + UUID.randomUUID());
+        PageSchemaEntity page = createPage(app, "Patients", 0, "{\"fields\":[{\"name\":\"v1\"}]}");
+        UUID pageId = page.getId();
+
+        // Edit twice -> live version 3, snapshots 1 and 2
+        mockMvc.perform(put("/api/schemas/{id}", pageId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pageName\":\"Patients v2\",\"schemaJson\":{\"fields\":[{\"name\":\"v2\"}]},\"version\":1,\"changeSummary\":\"edit 1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(2));
+
+        mockMvc.perform(put("/api/schemas/{id}", pageId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pageName\":\"Patients v3\",\"schemaJson\":{\"fields\":[{\"name\":\"v3\"}]},\"version\":2,\"changeSummary\":\"edit 2\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(3));
+
+        // Warm cache at v3
+        mockMvc.perform(get("/api/schemas/{id}", pageId))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Cache", "MISS"));
+        assertNotNull(pageSchemaCache.get(pageId));
+
+        // Restore version 1 (without changeSummary -> default summary)
+        mockMvc.perform(post("/api/schemas/{id}/versions/1/restore", pageId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pageName").value("Patients"))
+                .andExpect(jsonPath("$.version").value(4))
+                .andExpect(jsonPath("$.restoredFromVersion").value(1))
+                .andExpect(jsonPath("$.previousVersion").value(3));
+
+        // Cache was evicted on commit -> next read is MISS, then HIT, with v1 content
+        mockMvc.perform(get("/api/schemas/{id}", pageId))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Cache", "MISS"))
+                .andExpect(jsonPath("$.pageName").value("Patients"))
+                .andExpect(jsonPath("$.version").value(4))
+                .andExpect(jsonPath("$.schemaJson.fields[0].name").value("v1"));
+
+        mockMvc.perform(get("/api/schemas/{id}", pageId))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Cache", "HIT"));
+
+        // Snapshots 1, 2, and 3 all exist; snapshot 3 holds pre-restore v3 content
+        mockMvc.perform(get("/api/schemas/{id}/versions/3", pageId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pageName").value("Patients v3"))
+                .andExpect(jsonPath("$.schemaSnapshot.fields[0].name").value("v3"));
+
+        // Redo (restore 3) -> live version 5 with v3 content and default summary in history
+        mockMvc.perform(post("/api/schemas/{id}/versions/3/restore", pageId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":4}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pageName").value("Patients v3"))
+                .andExpect(jsonPath("$.version").value(5))
+                .andExpect(jsonPath("$.restoredFromVersion").value(3))
+                .andExpect(jsonPath("$.previousVersion").value(4));
+
+        // History list shows default summaries: snapshot 4 ("Restored from version 3") and snapshot 3 ("Restored from version 1")
+        mockMvc.perform(get("/api/schemas/{id}/versions", pageId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[0].versionNumber").value(4))
+                .andExpect(jsonPath("$[0].changeSummary").value("Restored from version 3"))
+                .andExpect(jsonPath("$[1].versionNumber").value(3))
+                .andExpect(jsonPath("$[1].changeSummary").value("Restored from version 1"));
+
+        // Stale version -> 409 and writes no snapshot
+        mockMvc.perform(post("/api/schemas/{id}/versions/1/restore", pageId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":4}"))
+                .andExpect(status().isConflict());
+        assertEquals(4, pageSchemaVersionRepository.findSummariesBySchemaId(pageId).size());
+
+        // Unknown n -> 404
+        mockMvc.perform(post("/api/schemas/{id}/versions/99/restore", pageId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":5}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void restoreVersion_nameCollisionReturns409WithoutWritingSnapshotOrBumpingVersion() throws Exception {
+        ApplicationEntity app = createApp("Collision App " + UUID.randomUUID());
+        PageSchemaEntity pageA = createPage(app, "Original", 0, "{\"v\":1}");
+        createPage(app, "Other", 1, "{}");
+
+        // Rename pageA to "Renamed" -> version 2, snapshot 1 holds "Original"
+        mockMvc.perform(put("/api/schemas/{id}", pageA.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pageName\":\"Renamed\",\"schemaJson\":{\"v\":2},\"version\":1}"))
+                .andExpect(status().isOk());
+
+        // Rename "Other" to "Original" so restoring snapshot 1 on pageA would collide
+        PageSchemaEntity other = pageSchemaRepository.findById(
+                pageSchemaRepository.findIdsByApplicationId(app.getId()).get(1)).orElseThrow();
+        mockMvc.perform(put("/api/schemas/{id}", other.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pageName\":\"Original\",\"schemaJson\":{},\"version\":1}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/schemas/{id}/versions/1/restore", pageA.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"version\":2}"))
+                .andExpect(status().isConflict());
+
+        PageSchemaEntity reloaded = pageSchemaRepository.findById(pageA.getId()).orElseThrow();
+        assertEquals("Renamed", reloaded.getPageName());
+        assertEquals(2, reloaded.getVersion());
+        assertEquals(1, pageSchemaVersionRepository.findSummariesBySchemaId(pageA.getId()).size());
+    }
+
+    @Test
+    void restoreVersion_forcedFailureInsideTransactionLeavesHistoryAndCacheUnchanged() throws Exception {
+        ApplicationEntity app = createApp("Restore Rollback " + UUID.randomUUID());
+        PageSchemaEntity page = createPage(app, "Billing", 0, "{\"v\":1}");
+        UUID pageId = page.getId();
+
+        // Edit once -> live version 2, snapshot 1
+        mockMvc.perform(put("/api/schemas/{id}", pageId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pageName\":\"Billing v2\",\"schemaJson\":{\"v\":2},\"version\":1}"))
+                .andExpect(status().isOk());
+
+        // Warm cache at v2
+        pageSchemaService.getPage(pageId);
+        assertNotNull(pageSchemaCache.get(pageId));
+
+        doThrow(new RuntimeException("Simulated post-snapshot failure"))
+                .when(applicationRepository).touchUpdatedAt(app.getId());
+
+        assertThrows(RuntimeException.class, () ->
+                pageSchemaService.restoreVersion(pageId, 1, new RestorePageVersionRequest(2, null)));
+
+        PageSchemaEntity dbPage = pageSchemaRepository.findById(pageId).orElseThrow();
+        assertEquals("Billing v2", dbPage.getPageName());
+        assertEquals(2, dbPage.getVersion());
+        assertEquals(1, pageSchemaVersionRepository.findSummariesBySchemaId(pageId).size());
+
+        CachedPage stillCached = pageSchemaCache.get(pageId);
+        assertNotNull(stillCached);
+        assertEquals("Billing v2", stillCached.pageName());
+        assertEquals(2, stillCached.version());
     }
 
     private ApplicationEntity createApp(String name) {
