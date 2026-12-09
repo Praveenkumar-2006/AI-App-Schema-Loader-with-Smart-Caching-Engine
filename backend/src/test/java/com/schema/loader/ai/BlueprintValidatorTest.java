@@ -126,7 +126,8 @@ class BlueprintValidatorTest {
         when(manager.getActiveProvider()).thenReturn(provider);
         when(provider.generateBlueprint("prompt")).thenReturn("{\"appName\":\"Broken\",\"description\":\"d\",\"pages\":[]}");
 
-        BlueprintService blueprintService = new BlueprintService(manager, validator, storageService, new LRUCache());
+        BlueprintService blueprintService = new BlueprintService(
+                manager, validator, storageService, new LRUCache<>(Page::getPageName));
 
         assertThrows(BlueprintValidationException.class, () -> blueprintService.generateAndSave("prompt"));
         assertEquals(beforeContent, Files.readString(file));

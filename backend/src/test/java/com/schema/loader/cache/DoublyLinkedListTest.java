@@ -16,7 +16,7 @@ class DoublyLinkedListTest {
 
     @Test
     void emptyList_removeLastReturnsNull() {
-        DoublyLinkedList list = new DoublyLinkedList();
+        DoublyLinkedList<String, Page> list = new DoublyLinkedList<>();
         assertEquals(0, list.size());
         assertNull(list.removeLast());
         assertEquals(List.of(), list.toList());
@@ -24,10 +24,10 @@ class DoublyLinkedListTest {
 
     @Test
     void addFirst_maintainsMruToLruOrder() {
-        DoublyLinkedList list = new DoublyLinkedList();
-        list.addFirst(new CacheNode("p1", page("p1")));
-        list.addFirst(new CacheNode("p2", page("p2")));
-        list.addFirst(new CacheNode("p3", page("p3")));
+        DoublyLinkedList<String, Page> list = new DoublyLinkedList<>();
+        list.addFirst(new CacheNode<>("p1", page("p1")));
+        list.addFirst(new CacheNode<>("p2", page("p2")));
+        list.addFirst(new CacheNode<>("p3", page("p3")));
 
         assertEquals(3, list.size());
         List<String> ids = list.toList().stream().map(Page::getPageId).toList();
@@ -36,10 +36,10 @@ class DoublyLinkedListTest {
 
     @Test
     void moveToFirst_movesTailOrMiddleToHead() {
-        DoublyLinkedList list = new DoublyLinkedList();
-        CacheNode n1 = new CacheNode("p1", page("p1"));
-        CacheNode n2 = new CacheNode("p2", page("p2"));
-        CacheNode n3 = new CacheNode("p3", page("p3"));
+        DoublyLinkedList<String, Page> list = new DoublyLinkedList<>();
+        CacheNode<String, Page> n1 = new CacheNode<>("p1", page("p1"));
+        CacheNode<String, Page> n2 = new CacheNode<>("p2", page("p2"));
+        CacheNode<String, Page> n3 = new CacheNode<>("p3", page("p3"));
         list.addFirst(n1);
         list.addFirst(n2);
         list.addFirst(n3); // order: p3, p2, p1
@@ -56,10 +56,10 @@ class DoublyLinkedListTest {
 
     @Test
     void removeAndRemoveLast_updateSizeAndLinks() {
-        DoublyLinkedList list = new DoublyLinkedList();
-        CacheNode n1 = new CacheNode("p1", page("p1"));
-        CacheNode n2 = new CacheNode("p2", page("p2"));
-        CacheNode n3 = new CacheNode("p3", page("p3"));
+        DoublyLinkedList<String, Page> list = new DoublyLinkedList<>();
+        CacheNode<String, Page> n1 = new CacheNode<>("p1", page("p1"));
+        CacheNode<String, Page> n2 = new CacheNode<>("p2", page("p2"));
+        CacheNode<String, Page> n3 = new CacheNode<>("p3", page("p3"));
         list.addFirst(n1);
         list.addFirst(n2);
         list.addFirst(n3); // p3, p2, p1
@@ -68,11 +68,11 @@ class DoublyLinkedListTest {
         assertEquals(2, list.size());
         assertEquals(List.of("p3", "p1"), list.toList().stream().map(Page::getPageId).toList());
 
-        CacheNode last = list.removeLast();
+        CacheNode<String, Page> last = list.removeLast();
         assertEquals("p1", last.getKey());
         assertEquals(1, list.size());
 
-        CacheNode only = list.removeLast();
+        CacheNode<String, Page> only = list.removeLast();
         assertEquals("p3", only.getKey());
         assertEquals(0, list.size());
         assertNull(list.removeLast());
@@ -80,9 +80,9 @@ class DoublyLinkedListTest {
 
     @Test
     void clear_emptiesList() {
-        DoublyLinkedList list = new DoublyLinkedList();
-        list.addFirst(new CacheNode("p1", page("p1")));
-        list.addFirst(new CacheNode("p2", page("p2")));
+        DoublyLinkedList<String, Page> list = new DoublyLinkedList<>();
+        list.addFirst(new CacheNode<>("p1", page("p1")));
+        list.addFirst(new CacheNode<>("p2", page("p2")));
 
         list.clear();
         assertEquals(0, list.size());

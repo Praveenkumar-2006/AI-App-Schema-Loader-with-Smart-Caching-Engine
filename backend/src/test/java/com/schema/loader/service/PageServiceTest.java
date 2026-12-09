@@ -34,12 +34,12 @@ class PageServiceTest {
     @Mock
     private StorageService storageService;
 
-    private LRUCache lruCache;
+    private LRUCache<String, Page> lruCache;
     private PageService pageService;
 
     @BeforeEach
     void setUp() {
-        lruCache = new LRUCache(4);
+        lruCache = new LRUCache<>(4, Page::getPageName);
         pageService = new PageService(storageService, lruCache, new PageValidator());
     }
 
