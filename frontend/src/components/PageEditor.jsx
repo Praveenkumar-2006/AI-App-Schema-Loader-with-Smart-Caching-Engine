@@ -3,10 +3,20 @@ import ErrorMessage from './ErrorMessage.jsx';
 
 const FIELD_TYPES = ['text', 'number', 'date', 'boolean', 'email', 'select'];
 
-export default function PageEditor({ page, onSave, onCancel, saving, error }) {
+export default function PageEditor({
+  page,
+  onSave,
+  onCancel,
+  onReload,
+  saving,
+  error,
+  conflictDetected,
+}) {
+  const existingFields = Array.isArray(page.schemaJson?.fields) ? page.schemaJson.fields : [];
   const [pageName, setPageName] = useState(page.pageName || '');
+  const [changeSummary, setChangeSummary] = useState('');
   const [fields, setFields] = useState(
-    (page.fields || []).map((f) => ({
+    existingFields.map((f) => ({
       fieldName: f.fieldName || '',
       label: f.label || '',
       type: f.type || 'text',
@@ -36,14 +46,24 @@ export default function PageEditor({ page, onSave, onCancel, saving, error }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    await onSave(page.pageId, {
+    const cleanedFields = fields.map((f) => ({
+      fieldName: f.fieldName.trim(),
+      label: f.label.trim(),
+      type: f.type,
+      required: Boolean(f.required),
+    }));
+
+    const nextSchemaJson = {
+      ...(page.schemaJson || {}),
+      fields: cleanedFields,
+      records: Array.isArray(page.schemaJson?.records) ? page.schemaJson.records : [],
+    };
+
+    await onSave(page.id, {
       pageName: pageName.trim(),
-      fields: fields.map((f) => ({
-        fieldName: f.fieldName.trim(),
-        label: f.label.trim(),
-        type: f.type,
-        required: Boolean(f.required),
-      })),
+      schemaJson: nextSchemaJson,
+      version: page.version,
+      changeSummary: changeSummary.trim() || null,
     });
   };
 
@@ -51,8 +71,12 @@ export default function PageEditor({ page, onSave, onCancel, saving, error }) {
     <section className="space-y-5 rounded-xl border border-indigo-200 bg-white p-6 shadow-sm dark:border-indigo-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Edit Page: {page.pageName}</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Page ID: {page.pageId}</p>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            Edit Page: {page.pageName}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Version v{page.version} · Optimistic lock enabled
+          </p>
         </div>
         <button
           type="button"
@@ -64,19 +88,62 @@ export default function PageEditor({ page, onSave, onCancel, saving, error }) {
         </button>
       </div>
 
-      {error && <ErrorMessage message={error} />}
+      {conflictDetected ? (
+        <div
+          role="alert"
+          data-testid="version-conflict-alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
+        >
+          <span>This page changed since you loaded it. Reload to get the latest version.</span>
+          {onReload && (
+            <button
+              type="button"
+              data-testid="reload-page-btn"
+              onClick={onReload}
+              className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
+            >
+              Reload Page
+            </button>
+          )}
+        </div>
+      ) : (
+        error && <ErrorMessage message={error} />
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+          <label
+            htmlFor="editor-page-title"
+            className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
+          >
             Page Title
           </label>
           <input
+            id="editor-page-title"
+            data-testid="editor-page-title"
             type="text"
             value={pageName}
             onChange={(e) => setPageName(e.target.value)}
             disabled={saving}
             required
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="editor-change-summary"
+            className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
+          >
+            Change Summary (optional)
+          </label>
+          <input
+            id="editor-change-summary"
+            type="text"
+            placeholder="e.g., Added insurance number field"
+            value={changeSummary}
+            onChange={(e) => setChangeSummary(e.target.value)}
+            disabled={saving}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
         </div>
@@ -105,6 +172,7 @@ export default function PageEditor({ page, onSave, onCancel, saving, error }) {
                 <input
                   type="text"
                   placeholder="fieldName"
+                  aria-label={`Field ${index + 1} name`}
                   value={field.fieldName}
                   onChange={(e) => handleFieldChange(index, 'fieldName', e.target.value)}
                   disabled={saving}
@@ -114,6 +182,7 @@ export default function PageEditor({ page, onSave, onCancel, saving, error }) {
                 <input
                   type="text"
                   placeholder="Label"
+                  aria-label={`Field ${index + 1} label`}
                   value={field.label}
                   onChange={(e) => handleFieldChange(index, 'label', e.target.value)}
                   disabled={saving}
@@ -121,6 +190,7 @@ export default function PageEditor({ page, onSave, onCancel, saving, error }) {
                   className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs sm:col-span-3 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                 />
                 <select
+                  aria-label={`Field ${index + 1} type`}
                   value={field.type}
                   onChange={(e) => handleFieldChange(index, 'type', e.target.value)}
                   disabled={saving}
@@ -157,6 +227,7 @@ export default function PageEditor({ page, onSave, onCancel, saving, error }) {
         <div className="flex items-center gap-3 pt-2">
           <button
             type="submit"
+            data-testid="save-page-btn"
             disabled={saving}
             className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:bg-indigo-300"
           >

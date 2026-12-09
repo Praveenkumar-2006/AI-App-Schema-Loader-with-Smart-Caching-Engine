@@ -12,18 +12,19 @@ export default function PageSidebar({ pages, selectedPageId, onSelectPage, disab
 
       {pages.length === 0 ? (
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Generate a blueprint to list its 10 pages.
+          No pages found for this application.
         </p>
       ) : (
         <nav aria-label="Application pages" className="space-y-1">
-          {pages.map((page, index) => {
-            const active = page.pageId === selectedPageId;
+          {pages.map((page) => {
+            const active = page.id === selectedPageId;
             return (
               <button
-                key={page.pageId}
+                key={page.id}
                 type="button"
+                data-testid={`page-nav-${page.pageOrder}`}
                 disabled={disabled}
-                onClick={() => onSelectPage(page.pageId)}
+                onClick={() => onSelectPage(page.id)}
                 className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition ${
                   active
                     ? 'bg-indigo-600 font-medium text-white shadow-sm'
@@ -31,14 +32,14 @@ export default function PageSidebar({ pages, selectedPageId, onSelectPage, disab
                 } disabled:cursor-wait`}
               >
                 <span className="truncate">
-                  {index + 1}. {page.pageName}
+                  {page.pageOrder + 1}. {page.pageName}
                 </span>
                 <span
-                  className={`ml-2 text-xs ${
+                  className={`ml-2 shrink-0 text-xs ${
                     active ? 'text-indigo-100' : 'text-slate-400 dark:text-slate-500'
                   }`}
                 >
-                  {page.pageId}
+                  v{page.version}
                 </span>
               </button>
             );

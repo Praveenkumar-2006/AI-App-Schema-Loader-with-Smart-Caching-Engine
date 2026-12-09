@@ -4,16 +4,18 @@ import { formatCellValue, formatDurationMs } from '../utils/formatters.js';
 
 export default function PageViewer({
   page,
+  cacheMeta,
   loading,
   error,
-  elapsedMs,
   onEdit,
+  onToggleHistory,
+  showHistory,
   saveMessage,
 }) {
   if (loading) {
     return (
       <section className="flex min-h-[320px] items-center justify-center rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <LoadingSpinner label="Loading page from backend..." />
+        <LoadingSpinner label="Loading page schema..." />
       </section>
     );
   }
@@ -39,30 +41,65 @@ export default function PageViewer({
     );
   }
 
-  const fields = page.fields || [];
-  const records = page.records || [];
+  const fields = Array.isArray(page.schemaJson?.fields) ? page.schemaJson.fields : [];
+  const records = Array.isArray(page.schemaJson?.records) ? page.schemaJson.records : [];
+  const isHit = cacheMeta?.cacheStatus === 'HIT';
 
   return (
     <section className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">{page.pageName}</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Page ID: {page.pageId}</p>
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100" data-testid="viewer-page-name">
+              {page.pageName}
+            </h2>
+            <span
+              className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              data-testid="viewer-page-version"
+            >
+              v{page.version}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            Key: {page.schemaJson?.pageKey || page.id} · Order #{page.pageOrder + 1}
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              elapsedMs !== null && elapsedMs < 200
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-            }`}
-          >
-            Response: {formatDurationMs(elapsedMs)}
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {cacheMeta && (
+            <>
+              <span
+                data-testid="cache-status-badge"
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                  isHit
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                }`}
+              >
+                X-Cache: {cacheMeta.cacheStatus}
+              </span>
+              <span
+                data-testid="cache-timing-badge"
+                className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              >
+                DB {formatDurationMs(cacheMeta.dbMillis)} · Delay {formatDurationMs(cacheMeta.simulatedDelayMillis)}
+              </span>
+            </>
+          )}
+          {onToggleHistory && (
+            <button
+              type="button"
+              data-testid="toggle-history-btn"
+              onClick={onToggleHistory}
+              className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              {showHistory ? 'Hide History' : 'Version History'}
+            </button>
+          )}
           {onEdit && (
             <button
               type="button"
+              data-testid="edit-page-btn"
               onClick={onEdit}
               className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 dark:hover:bg-indigo-900"
             >

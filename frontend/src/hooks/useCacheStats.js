@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getCachePages, getCacheStats } from '../services/cacheService.js';
+import { getCachePages, getCacheStats, resizeCacheCapacity } from '../services/cacheService.js';
 
 export function useCacheStats() {
   const [stats, setStats] = useState(null);
   const [cachedPages, setCachedPages] = useState([]);
   const [cacheError, setCacheError] = useState('');
+  const [resizing, setResizing] = useState(false);
 
   const refreshCache = useCallback(async () => {
     try {
@@ -17,6 +18,23 @@ export function useCacheStats() {
     }
   }, []);
 
+  const updateCapacity = useCallback(async (capacity) => {
+    setResizing(true);
+    setCacheError('');
+    try {
+      const updatedStats = await resizeCacheCapacity(capacity);
+      setStats(updatedStats);
+      const pagesRes = await getCachePages();
+      setCachedPages(pagesRes?.pages || []);
+      return true;
+    } catch (err) {
+      setCacheError(err.message || 'Failed to update cache capacity');
+      return false;
+    } finally {
+      setResizing(false);
+    }
+  }, []);
+
   useEffect(() => {
     refreshCache();
   }, [refreshCache]);
@@ -25,6 +43,8 @@ export function useCacheStats() {
     stats,
     cachedPages,
     cacheError,
+    resizing,
     refreshCache,
+    updateCapacity,
   };
 }
