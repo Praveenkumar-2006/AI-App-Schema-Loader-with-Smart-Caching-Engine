@@ -1,0 +1,77 @@
+{
+  "appName": "Fixture Clinic",
+  "description": "Fixture 10-page clinical blueprint",
+  "pages": [
+    {
+      "pageId": "patients",
+      "pageName": "Patients",
+      "fields": [
+        { "fieldName": "full_name", "label": "Full Name", "type": "text", "required": true },
+        { "fieldName": "age", "label": "Age", "type": "number", "required": true }
+      ],
+      "records": [
+        { "full_name": "Alice", "age": 34 },
+        { "full_name": "Bob", "age": 41 }
+      ]
+    },
+    {
+      "pageId": "doctors",
+      "pageName": "Doctors",
+      "fields": [
+        { "fieldName": "name", "label": "Name", "type": "text", "required": true },
+        { "fieldName": "fee", "label": "Fee", "type": "number", "required": true }
+      ],
+      "records": [
+        { "name": "Dr. Lee", "fee": 150 }
+      ]
+    },
+    {
+      "pageId": "appointments",
+      "pageName": "Appointments",
+      "fields": [{ "fieldName": "date", "label": "Date", "type": "date", "required": true }],
+      "records": [{ "date": "2026-01-10" }]
+    },
+    {
+      "pageId": "billing",
+      "pageName": "Billing",
+      "fields": [{ "fieldName": "amount", "label": "Amount", "type": "number", "required": true }],
+      "records": [{ "amount": 99.5 }]
+    },
+    {
+      "pageId": "departments",
+      "pageName": "Departments",
+      "fields": [{ "fieldName": "title", "label": "Title", "type": "text", "required": true }],
+      "records": [{ "title": "Cardiology" }]
+    },
+    {
+      "pageId": "staff",
+      "pageName": "Staff",
+      "fields": [{ "fieldName": "role", "label": "Role", "type": "text", "required": true }],
+      "records": [{ "role": "Nurse" }]
+    },
+    {
+      "pageId": "pharmacy",
+      "pageName": "Pharmacy",
+      "fields": [{ "fieldName": "drug", "label": "Drug", "type": "text", "required": true }],
+      "records": [{ "drug": "Amoxicillin" }]
+    },
+    {
+      "pageId": "lab_reports",
+      "pageName": "Lab Reports",
+      "fields": [{ "fieldName": "test", "label": "Test", "type": "text", "required": true }],
+      "records": [{ "test": "CBC" }]
+    },
+    {
+      "pageId": "admissions",
+      "pageName": "Admissions",
+      "fields": [{ "fieldName": "ward", "label": "Ward", "type": "text", "required": true }],
+      "records": [{ "ward": "ICU" }]
+    },
+    {
+      "pageId": "dashboard",
+      "pageName": "Dashboard",
+      "fields": [{ "fieldName": "metric", "label": "Metric", "type": "text", "required": true }],
+      "records": [{ "metric": "Occupancy" }]
+    }
+  ]
+}
